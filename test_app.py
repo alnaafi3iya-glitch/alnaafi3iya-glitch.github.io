@@ -34,3 +34,38 @@ class Test(unittest.TestCase):
             def __init__(self,cfg):raise Exception("secret-example")
         r=call(app=make_app(BadRepo,lambda:CONF));self.assertTrue(r["status"].startswith("502"));self.assertNotIn("secret-example",r["body"])
 if __name__=="__main__":unittest.main()
+
+class ProxyTests(unittest.TestCase):
+    def make_proxy(self,repo=Repo):
+        class FileRepo(repo):
+            def fetch(self,key):
+                assert key==KEY
+                return b"PK-pilot-pptx"
+        return make_app(FileRepo,lambda:{**CONF,"PUBLIC_DOMAIN":"example.up.railway.app"})
+    def link(self,app):
+        import re
+        r=call("/link","POST",data={"key":KEY,"expiry":"3600"},app=app)
+        self.assertTrue(r["status"].startswith("200"))
+        return re.search(r"https://example\.up\.railway\.app(/f/[A-Za-z0-9_-]+\.pptx)",r["body"]).group(1)
+    def test_proxy_get(self):
+        app=self.make_proxy()
+        path=self.link(app)
+        r=call(path,authenticated=False,app=app)
+        self.assertEqual(r["body"],"PK-pilot-pptx")
+        self.assertIn("attachment",r["headers"]["Content-Disposition"])
+    def test_proxy_head(self):
+        app=self.make_proxy();path=self.link(app);r=call(path,"HEAD",False,app=app)
+        self.assertEqual(r["body"],"");self.assertEqual(r["headers"]["Content-Length"],str(len(b"PK-pilot-pptx")))
+    def test_invalid(self):
+        app=self.make_proxy();self.assertTrue(call("/f/"+"a"*22+".pptx",authenticated=False,app=app)["status"].startswith("404"))
+    def test_expired(self):
+        from unittest.mock import patch
+        app=self.make_proxy()
+        with patch("app.time.time",return_value=1000): path=self.link(app)
+        with patch("app.time.time",return_value=4601): self.assertTrue(call(path,authenticated=False,app=app)["status"].startswith("404"))
+    def test_restart(self):
+        path=self.link(self.make_proxy())
+        self.assertTrue(call(path,authenticated=False,app=self.make_proxy())["status"].startswith("404"))
+    def test_unauthorized_cannot_create(self):
+        app=self.make_proxy()
+        self.assertTrue(call("/link","POST",False,{"key":KEY,"expiry":"3600"},app)["status"].startswith("401"))
