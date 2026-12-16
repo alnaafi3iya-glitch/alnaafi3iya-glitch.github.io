@@ -9,9 +9,9 @@ class Repo:
         assert key==KEY and expiry==3600
         return "https://example.test/file?token=a&expires=3600"
 APP=make_app(Repo,lambda:CONF)
-def call(path="/",method="GET",authenticated=True,data=None,app=APP):
+def call(path="/",method="GET",authenticated=True,data=None,app=APP,query=""):
     body=urllib.parse.urlencode(data or {}).encode()
-    env={"PATH_INFO":path,"REQUEST_METHOD":method,"CONTENT_LENGTH":str(len(body)),"wsgi.input":io.BytesIO(body)}
+    env={"PATH_INFO":path,"QUERY_STRING":query,"REQUEST_METHOD":method,"CONTENT_LENGTH":str(len(body)),"wsgi.input":io.BytesIO(body)}
     if authenticated:env["HTTP_AUTHORIZATION"]="Basic "+base64.b64encode(b"admin:example-long-password-123").decode()
     res={}
     def start(status,headers):res.update(status=status,headers=dict(headers))
@@ -33,7 +33,6 @@ class Test(unittest.TestCase):
         class BadRepo:
             def __init__(self,cfg):raise Exception("secret-example")
         r=call(app=make_app(BadRepo,lambda:CONF));self.assertTrue(r["status"].startswith("502"));self.assertNotIn("secret-example",r["body"])
-if __name__=="__main__":unittest.main()
 
 class ProxyTests(unittest.TestCase):
     def make_proxy(self,repo=Repo):
@@ -69,3 +68,29 @@ class ProxyTests(unittest.TestCase):
     def test_unauthorized_cannot_create(self):
         app=self.make_proxy()
         self.assertTrue(call("/link","POST",False,{"key":KEY,"expiry":"3600"},app)["status"].startswith("401"))
+
+class PrefixTests(unittest.TestCase):
+    def test_prefix_from_browser_form(self):
+        other = "tajwid/templates/example.pptx"
+
+        class FilteredRepo(Repo):
+            def list(self, prefix):
+                return [(key, 100) for key in (KEY, other) if key.startswith(prefix)], False
+
+        app = make_app(FilteredRepo, lambda: CONF)
+        for query, expected, excluded in (
+            ("", [KEY], [other]),
+            ("prefix=", [KEY, other], []),
+            ("prefix=tajwid%2F", [other], [KEY]),
+        ):
+            with self.subTest(query=query):
+                result = call(app=app, query=query)
+                self.assertTrue(result["status"].startswith("200"))
+                for key in expected:
+                    self.assertIn(key, result["body"])
+                for key in excluded:
+                    self.assertNotIn(key, result["body"])
+
+
+if __name__ == "__main__":
+    unittest.main()

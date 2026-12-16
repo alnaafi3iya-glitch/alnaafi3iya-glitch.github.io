@@ -113,7 +113,7 @@ def make_app(repository_factory=S3Repository,config_factory=env_config):
         try:
             repo=repository_factory(cfg)
             if path=="/":
-                query=urllib.parse.parse_qs(env.get("QUERY_STRING",""),max_num_fields=5)
+                query=urllib.parse.parse_qs(env.get("QUERY_STRING",""),keep_blank_values=True,max_num_fields=5)
                 prefix=query.get("prefix",["ubayd-rabbihi/"])[0]
                 if len(prefix)>1024:raise ValueError()
                 objects,truncated=repo.list(prefix)
