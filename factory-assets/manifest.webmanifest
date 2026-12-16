@@ -1,0 +1,24 @@
+{
+  "id": "/factory",
+  "name": "مصنع المحتوى التعليمي",
+  "short_name": "مصنع النافعية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/factory",
+  "scope": "/factory",
+  "display": "standalone",
+  "background_color": "#f2f6f9",
+  "theme_color": "#086288",
+  "icons": [
+    {
+      "src": "/factory-assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/factory-assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

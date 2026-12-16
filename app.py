@@ -110,13 +110,22 @@ def make_app(repository_factory=S3Repository,config_factory=env_config):
                 return response(start,200,data,mime,extra=[("Content-Disposition",disposition)])
             except ValueError:return response(start,413,"File exceeds pilot limit","text/plain; charset=utf-8")
             except Exception:return response(start,502,"File unavailable","text/plain; charset=utf-8")
+        if method=="GET" and path.startswith("/factory-assets/"):
+            name=path.rsplit("/",1)[-1]
+            if name in {"school-logo.png","ornament.png","icon-180.png","icon-192.png","icon-512.png","manifest.webmanifest"} and path=="/factory-assets/"+name:
+                try:
+                    data=Path(__file__).with_name("factory-assets").joinpath(name).read_bytes()
+                    mime="application/manifest+json" if name.endswith(".webmanifest") else "image/png"
+                    return response(start,200,data,mime,extra=[("Cache-Control","public, max-age=3600")])
+                except OSError:
+                    return response(start,404,"Not found","text/plain; charset=utf-8")
         if not authorized(env,cfg):
             return response(start,401,render("تسجيل الدخول","<section>سجلي الدخول للوصول إلى الملفات الخاصة.</section>"),extra=[("WWW-Authenticate",'Basic realm="Naafiya Hub", charset="UTF-8"')])
         if method=="GET" and path in ("/factory","/factory-template"):
             try:
                 if path=="/factory":
                     page = Path(__file__).with_name("factory.html").read_bytes()
-                    policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+                    policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
                     return response(start,200,page,extra=[("Content-Security-Policy",policy)])
                 data = repository_factory(cfg).fetch(FACTORY_TEMPLATE)
                 return response(start,200,data,"application/vnd.openxmlformats-officedocument.presentationml.presentation")
