@@ -1,6 +1,9 @@
 """Private Railway Bucket link pilot. No data uploads/deletions or AI calls."""
 import os, base64, hmac, html, json, urllib.parse, time, secrets, threading, mimetypes, re
 from http import HTTPStatus
+from pathlib import Path
+
+FACTORY_TEMPLATE = "ubayd-rabbihi/templates/ملخص المجلس فارغ - دورة شرح منظومة عبيد ربه.pptx"
 
 MAX_BODY = 16384
 MAX_OBJECTS = 1000
@@ -19,7 +22,8 @@ def render(title, content):
 def response(start, status, body, content_type="text/html; charset=utf-8", extra=()):
     data=body.encode("utf-8") if isinstance(body,str) else body
     headers=[("Content-Type",content_type),("Content-Length",str(len(data))),("Cache-Control","no-store"),("Referrer-Policy","no-referrer"),("X-Content-Type-Options","nosniff"),("X-Frame-Options","DENY"),("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")]
-    start(f"{status} {HTTPStatus(status).phrase}",headers+list(extra))
+    replacements = {key.lower() for key, _ in extra}
+    start(f"{status} {HTTPStatus(status).phrase}", [(key,value) for key,value in headers if key.lower() not in replacements]+list(extra))
     return [data]
 
 def env_config():
@@ -108,6 +112,16 @@ def make_app(repository_factory=S3Repository,config_factory=env_config):
             except Exception:return response(start,502,"File unavailable","text/plain; charset=utf-8")
         if not authorized(env,cfg):
             return response(start,401,render("تسجيل الدخول","<section>سجلي الدخول للوصول إلى الملفات الخاصة.</section>"),extra=[("WWW-Authenticate",'Basic realm="Naafiya Hub", charset="UTF-8"')])
+        if method=="GET" and path in ("/factory","/factory-template"):
+            try:
+                if path=="/factory":
+                    page = Path(__file__).with_name("factory.html").read_bytes()
+                    policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+                    return response(start,200,page,extra=[("Content-Security-Policy",policy)])
+                data = repository_factory(cfg).fetch(FACTORY_TEMPLATE)
+                return response(start,200,data,"application/vnd.openxmlformats-officedocument.presentationml.presentation")
+            except Exception:
+                return response(start,502,"تعذر فتح المصنع أو استرجاع القالب.")
         if not ((path=="/" and method=="GET") or (path=="/link" and method=="POST")):
             return response(start,404,render("غير موجود","<section>الصفحة غير موجودة.</section>"))
         try:
@@ -121,7 +135,7 @@ def make_app(repository_factory=S3Repository,config_factory=env_config):
                 for key,size in objects:
                     rows.append(f'''<div class="file"><b>{esc(key)}</b><br><small>{size/1024/1024:.2f} MB</small><div class="row"><form method="post" action="/link"><input type="hidden" name="key" value="{esc(key)}"><select name="expiry" aria-label="مدة الصلاحية"><option value="900">15 دقيقة</option><option value="3600" selected>ساعة</option><option value="21600">6 ساعات</option><option value="86400">24 ساعة</option></select><button type="submit">إنشاء رابط قراءة مؤقت</button></form></div></div>''')
                 note='<p class="alert">نعرض أول 1000 عنصر فقط؛ ضيّقي المسار للوصول إلى بقية الملفات.</p>' if truncated else ""
-                body=f'''<section><h2>ملفات المستودع</h2><form method="get" action="/"><label for="prefix">مسار المجلد — اتركيه فارغًا لعرض الجميع</label><input id="prefix" name="prefix" dir="ltr" value="{esc(prefix)}"><button>عرض الملفات</button></form><p class="good">الاتصال بالمستودع نجح. عدد الملفات الظاهرة: {len(objects)}</p>{note}<p class="alert">الروابط تمنح أي شخص يملكها حق قراءة الملف حتى انتهاء صلاحيتها. اختبري ملفًا غير حساس فقط. لا يرفع هذا التطبيق ملفات أو يحذفها.</p>{"".join(rows) or "<p>لا توجد ملفات في هذا المسار.</p>"}</section>'''
+                body=f'''<section><p><a href="/factory">فتح مصنع المحتوى التعليمي</a></p><h2>ملفات المستودع</h2><form method="get" action="/"><label for="prefix">مسار المجلد — اتركيه فارغًا لعرض الجميع</label><input id="prefix" name="prefix" dir="ltr" value="{esc(prefix)}"><button>عرض الملفات</button></form><p class="good">الاتصال بالمستودع نجح. عدد الملفات الظاهرة: {len(objects)}</p>{note}<p class="alert">الروابط تمنح أي شخص يملكها حق قراءة الملف حتى انتهاء صلاحيتها. اختبري ملفًا غير حساس فقط. لا يرفع هذا التطبيق ملفات أو يحذفها.</p>{"".join(rows) or "<p>لا توجد ملفات في هذا المسار.</p>"}</section>'''
                 return response(start,200,render("الملفات",body))
             length=int(env.get("CONTENT_LENGTH") or "0")
             if not 0<length<=MAX_BODY:return response(start,400,render("طلب غير صالح","<section>الطلب غير صالح.</section>"))
