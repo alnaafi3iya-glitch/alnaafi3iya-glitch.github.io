@@ -1,0 +1,78 @@
+// Tests the actual inline application script with a small in-memory DOM/storage harness.
+// This does not substitute for a real browser layout or external AI test.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync(require('node:path').join(__dirname,'../factory.html'),'utf8');
+const code=html.split('<script>')[1].split('</script>')[0];
+const storage=new Map(), downloads=[];
+function createApp(){
+ const ids=new Map(),events={};
+ class E{
+ constructor(tag='div'){this.tagName=tag;this.children=[];this.value='';this.textContent='';this.hidden=false;this.disabled=false;this.checked=false;this.dataset={};this.style={};this.attrs={};this.listeners={};this.classList={toggle(){}};this.files=[]}
+ append(...arr){this.children.push(...arr)}
+ replaceChildren(...arr){this.children=arr}
+ addEventListener(n,fn){(this.listeners[n]??=[]).push(fn)}
+ emit(n){for(const f of this.listeners[n]||[])f({target:this});return this['on'+n]?.({target:this})}
+ click(){return this.onclick?.()}
+ setAttribute(n,v){this.attrs[n]=v}
+ remove(){}
+ focus(){}
+ select(){}
+ scrollIntoView(){}
+ }
+ for(const m of html.replace(/<script>[\s\S]*?<\/script>/, '').matchAll(/<([a-z][\w-]*)\b([^>]*\bid="([^"]+)"[^>]*)>/g)){
+  const e=new E(m[1]);e.id=m[3];const attrs=m[2];e.hidden=/\bhidden(?:\s|$)/.test(attrs);e.disabled=/\bdisabled(?:\s|$)/.test(attrs);e.value=attrs.match(/\bvalue="([^"]*)"/)?.[1]||'';ids.set(e.id,e)
+ }
+ const get=id=>{const e=ids.get(id);assert(e,'missing id '+id);return e};
+ get('question-count').value='10';
+ const flat=e=>e.children.flatMap(x=>[x,...flat(x)]);
+ const query=s=>s==='#tiles input:checked'?flat(get('tiles')).filter(x=>x.tagName==='input'&&x.checked):s==='#tiles input'?flat(get('tiles')).filter(x=>x.tagName==='input'):s==='#edit-list button'?flat(get('edit-list')).filter(x=>x.tagName==='button'):[];
+ const document={getElementById:get,createElement:t=>new E(t),querySelectorAll:query,body:new E('body'),addEventListener:(n,f)=>events[n]=f};
+ const url={createObjectURL:b=>{downloads.push(b);return 'blob:test'},revokeObjectURL(){}};
+ let copied='';
+ const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{pathname:'/factory.html'},window:{open(){}},navigator:{clipboard:{writeText:async s=>{copied=s}}},confirm:()=>true,Blob,URL:url,setTimeout:()=>0,console,atob,Uint8Array});
+ vm.runInContext(code,ctx);events.DOMContentLoaded();
+ const run=s=>vm.runInContext(s,ctx);
+ const fill=(id,v)=>{get(id).value=v;get(id).emit('input')};
+ const check=(id)=>{const e=query('#tiles input').find(x=>x.value===id);e.checked=true;e.emit('change')};
+ return {get,run,fill,check,query,get copied(){return copied}};
+}
+(async()=>{
+ let a=createApp(),{get,run,fill,check}=a;
+ assert.equal(a.query('#tiles input').length,9);
+ fill('lesson','المجلس الأول');fill('source','SOURCE_ONE');
+ check('homework');fill('question-count','5');get('generate').click();
+ assert.match(get('prompt').value,/العدد الإجمالي: 5/);
+ assert.match(get('prompt').value,/3 اختيار من متعدد بجواب واحد، 1 صح أو خطأ، 1 بإجابتين/);
+ assert.equal(run('archive.length'),1);
+ fill('lesson','المجلس الثاني');fill('source','SOURCE_TWO');get('archive-save').click();
+ fill('lesson','المجلس الثالث');fill('source','SOURCE_THREE');get('archive-save').click();
+ get('mode-exam').click();assert.equal(get('tiles').hidden,true);
+ get('generate').click();assert.equal(get('copy').disabled,true);
+ run('selectedLessons=new Set([archive[0].id,archive[2].id]);renderArchive()');
+ fill('question-count','5');get('generate').click();
+ const prompt=get('prompt').value;
+ assert(prompt.includes('SOURCE_ONE')&&prompt.includes('SOURCE_THREE')&&!prompt.includes('SOURCE_TWO'));
+ assert.match(prompt,/المجلس الأول: 3 سؤال/);assert.match(prompt,/المجلس الثالث: 2 سؤال/);
+ assert.match(prompt,/نص تيليغرام للطالبات منفصل بلا حلول/);
+ get('download').click();assert.equal(await downloads.at(-1).text(),prompt);
+ await get('copy').click();assert.equal(a.copied,prompt);
+ fill('question-count','custom');fill('custom-count','1');get('generate').click();assert(get('copy').disabled);
+ fill('custom-count','101');get('generate').click();assert(get('copy').disabled);
+ fill('custom-count','13');get('generate').click();assert.match(get('prompt').value,/العدد الإجمالي: 13/);
+ fill('course','دورة أخرى');assert.equal(run('examLessons().length'),0);get('generate').click();assert(get('copy').disabled);
+ fill('course','شرح منظومة عبيد ربّه');get('exam-all').click();assert.equal(run('examLessons().length'),3);
+ get('archive-export').click();const backup=await downloads.at(-1).text();assert.equal(JSON.parse(backup).lessons.length,3);
+ a=createApp();({get,run,fill,check}=a);assert.equal(run('archive.length'),3);
+ get('mode-exam').click();get('exam-all').click();fill('question-count','10');get('generate').click();assert.match(get('prompt').value,/المجلس الأول: 4 سؤال/);
+ get('mode-lesson').click();fill('lesson','مجلس مستقل');fill('source','OTHER_SOURCE');get('all').click();assert.equal(get('count').textContent,'9 من 9');
+ get('generate').click();assert.match(get('prompt').value,/iraab_council_6.json/);assert.match(get('prompt').value,/ملخص المجلس فارغ/);assert(!get('prompt').value.includes('خطة الاختبار'));
+ get('mode-exam').click();get('exam-all').click();fill('question-count','10');await get('mobile-copy').click();assert.match(get('prompt').value,/العدد الإجمالي: 10/);
+ storage.delete('naafiya-lesson-archive-v1');a=createApp();({get,run}=a);
+ get('archive-file').files=[{text:async()=>backup}];await get('archive-file').emit('change');assert.equal(run('archive.length'),3);
+ get('archive-file').files=[{text:async()=>'{}'}];await get('archive-file').emit('change');assert.match(get('archive-status').textContent,/غير صالح/);assert.equal(run('archive.length'),3);
+ get('archive-bulk-files').files=[{name:'مجلس جديد.txt',text:async()=>'NEW_CONTENT'},{name:'مجلس جديد.txt',text:async()=>'DUPLICATE'},{name:'فارغ.txt',text:async()=>''}];await get('archive-bulk-files').emit('change');assert.equal(run('archive.length'),4);assert.equal(run('archive.at(-1).text'),'NEW_CONTENT');
+ const old=run('JSON.parse(JSON.stringify(commands))');delete old.exam;
+ get('backup-file').files=[{text:async()=>JSON.stringify({version:3,commands:old})}];await get('backup-file').emit('change');assert.match(get('edit-status').textContent,/تم استيراد/);assert(run('commands.exam.length')>0);
+ for(let n=1;n<=100;n++){const d=run('distribution('+n+')');assert.equal(d.reduce((a,b)=>a+b,0),n);assert(d.every(x=>x>=0))}
+ console.log('PASS: counts 1–100, nine prior outputs, exam isolation and invalid inputs, archive persistence/merge, clipboard and TXT, mobile handler (simulated DOM).');
+})().catch(e=>{console.error(e);process.exitCode=1});
