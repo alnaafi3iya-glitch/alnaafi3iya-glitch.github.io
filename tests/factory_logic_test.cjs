@@ -38,7 +38,7 @@ function createApp(){
 }
 (async()=>{
  let a=createApp(),{get,run,fill,check}=a;
- assert.equal(a.query('#tiles input').length,9);
+ assert.equal(a.query('#tiles input').length,10);
  fill('lesson','المجلس الأول');fill('source','SOURCE_ONE');
  check('homework');fill('question-count','5');get('generate').click();
  assert.match(get('prompt').value,/العدد الإجمالي: 5/);
@@ -64,8 +64,8 @@ function createApp(){
  get('archive-export').click();const backup=await downloads.at(-1).text();assert.equal(JSON.parse(backup).lessons.length,3);
  a=createApp();({get,run,fill,check}=a);assert.equal(run('archive.length'),3);
  get('mode-exam').click();get('exam-all').click();fill('question-count','10');get('generate').click();assert.match(get('prompt').value,/المجلس الأول: 4 سؤال/);
- get('mode-lesson').click();fill('lesson','مجلس مستقل');fill('source','OTHER_SOURCE');get('all').click();assert.equal(get('count').textContent,'9 من 9');
- get('generate').click();assert.match(get('prompt').value,/iraab_council_6.json/);assert.match(get('prompt').value,/قيود صيغة دُربة الإعراب/);assert(!get('prompt').value.includes('مرفق ملف التطبيق الحالي'));assert.equal(run('validateIraabModel(IRAAB_REFERENCE)'),'');assert.match(run('validateIraabModel("x")'),/ليس JSON/);assert.match(get('prompt').value,/ملخص المجلس فارغ/);assert(!get('prompt').value.includes('خطة الاختبار'));
+ get('mode-lesson').click();fill('lesson','مجلس مستقل');fill('source','OTHER_SOURCE');get('all').click();assert.equal(get('count').textContent,'10 من 10');
+ get('generate').click();assert.match(get('prompt').value,/iraab_council_6.json/);assert.match(get('prompt').value,/قيود صيغة دُربة الإعراب/);assert.match(get('prompt').value,/بنية ملف لوحة الملخص/);assert.equal(run('validateBoard(\'{"council":"x","verses":[{"sadr":"a","ajz":"b","benefit":"c"}]}\').error'),undefined);assert.match(run('validateBoard(\'{"council":"x"}\').error'),/verses/);assert(!get('prompt').value.includes('مرفق ملف التطبيق الحالي'));assert.equal(run('validateIraabModel(IRAAB_REFERENCE)'),'');assert.match(run('validateIraabModel("x")'),/ليس JSON/);assert.match(get('prompt').value,/ملخص المجلس فارغ/);assert(!get('prompt').value.includes('خطة الاختبار'));
  get('mode-exam').click();get('exam-all').click();fill('question-count','10');await get('mobile-copy').click();assert.match(get('prompt').value,/العدد الإجمالي: 10/);
  storage.delete('naafiya-lesson-archive-v1');a=createApp();({get,run}=a);
  get('archive-file').files=[{text:async()=>backup}];await get('archive-file').emit('change');assert.equal(run('archive.length'),3);
