@@ -41,7 +41,7 @@ function createApp(){
  assert.equal(a.query('#tiles input').length,10);
  fill('lesson','المجلس الأول');fill('source','SOURCE_ONE');
  check('homework');fill('question-count','5');get('generate').click();
- assert.match(get('prompt').value,/العدد الإجمالي: 5/);
+ assert.match(get('prompt').value,/العدد الإجمالي: 5/);assert.match(get('prompt').value,/صفحات المتن غير مرفقة/);assert.match(get('prompt').value,/جدول الشواهد/);assert.match(get('status').textContent,/لم تُرفقي صفحة المتن/);run('matnFiles.push({name:"MATN_PAGE.png",size:1})');get('generate').click();assert.match(get('prompt').value,/أرفقتُ صفحات المتن لهذا الباب: MATN_PAGE.png/);get('review').click();assert.match(get('prompt').value,/أنت مراجِع مستقل/);assert.match(get('prompt').value,/MATN_PAGE.png/);assert.match(get('prompt').value,/5 سؤالًا بالضبط/);assert.match(get('prompt').value,/SOURCE_ONE/);get('download').click();run('matnFiles.length=0');get('generate').click();
  assert.match(get('prompt').value,/3 اختيار من متعدد بجواب واحد، 1 صح أو خطأ، 1 بإجابتين/);
  assert.equal(run('archive.length'),1);
  fill('lesson','المجلس الثاني');fill('source','SOURCE_TWO');get('archive-save').click();
