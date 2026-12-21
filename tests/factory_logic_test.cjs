@@ -29,7 +29,7 @@ function createApp(){
  const document={getElementById:get,createElement:t=>new E(t),querySelectorAll:query,body:new E('body'),addEventListener:(n,f)=>events[n]=f};
  const url={createObjectURL:b=>{downloads.push(b);return 'blob:test'},revokeObjectURL(){}};
  let copied='';
- const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{pathname:'/factory.html'},window:{open(){}},navigator:{clipboard:{writeText:async s=>{copied=s}}},confirm:()=>true,Blob,URL:url,setTimeout:()=>0,console,atob,Uint8Array});
+ const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{pathname:'/factory.html'},window:{open(){}},navigator:{clipboard:{writeText:async s=>{copied=s}}},confirm:()=>true,Blob,URL:url,setTimeout:()=>0,console,atob,Uint8Array,TextEncoder});
  vm.runInContext(code,ctx);events.DOMContentLoaded();
  const run=s=>vm.runInContext(s,ctx);
  const fill=(id,v)=>{get(id).value=v;get(id).emit('input')};
@@ -65,7 +65,7 @@ function createApp(){
  a=createApp();({get,run,fill,check}=a);assert.equal(run('archive.length'),3);
  get('mode-exam').click();get('exam-all').click();fill('question-count','10');get('generate').click();assert.match(get('prompt').value,/المجلس الأول: 4 سؤال/);
  get('mode-lesson').click();fill('lesson','مجلس مستقل');fill('source','OTHER_SOURCE');get('all').click();assert.equal(get('count').textContent,'9 من 9');
- get('generate').click();assert.match(get('prompt').value,/iraab_council_6.json/);assert.match(get('prompt').value,/ملخص المجلس فارغ/);assert(!get('prompt').value.includes('خطة الاختبار'));
+ get('generate').click();assert.match(get('prompt').value,/iraab_council_6.json/);assert.match(get('prompt').value,/قيود صيغة دُربة الإعراب/);assert(!get('prompt').value.includes('مرفق ملف التطبيق الحالي'));assert.equal(run('validateIraabModel(IRAAB_REFERENCE)'),'');assert.match(run('validateIraabModel("x")'),/ليس JSON/);assert.match(get('prompt').value,/ملخص المجلس فارغ/);assert(!get('prompt').value.includes('خطة الاختبار'));
  get('mode-exam').click();get('exam-all').click();fill('question-count','10');await get('mobile-copy').click();assert.match(get('prompt').value,/العدد الإجمالي: 10/);
  storage.delete('naafiya-lesson-archive-v1');a=createApp();({get,run}=a);
  get('archive-file').files=[{text:async()=>backup}];await get('archive-file').emit('change');assert.equal(run('archive.length'),3);
