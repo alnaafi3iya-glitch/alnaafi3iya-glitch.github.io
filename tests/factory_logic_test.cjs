@@ -140,6 +140,43 @@ function createApp(){
   error(actual,'آية new فيها');
   console.log('Actual council: missing sentences and invalid kind=new detected as errors.');
  }
+ // Paired JSON and Telegram outputs are part of the same iraab selection.
+ a=createApp();({get,run,fill,check}=a);
+ fill('source','SOURCE_IRAAB');fill('lesson','المجلس الثامن');check('iraab');get('generate').click();
+ assert.match(get('prompt').value,/مخرج دُربة الإعراب النصي لتيليغرام/);
+ assert.match(get('prompt').value,/iraab_council_<رقم المجلس>_telegram.txt/);
+ assert(!get('prompt').value.includes('يقتصر التسليم على ملف JSON'));
+ get('review').click();assert.match(get('prompt').value,/مخرج دُربة الإعراب النصي لتيليغرام/);
+ const sample=JSON.stringify(fixture);
+ const local=run('formatIraabTelegram(JSON.parse('+JSON.stringify(sample)+'),"شرح منظومة عبيد ربّه")');
+ assert.match(local,/🔹 \*\*لفظة اختبار 1:\*\*/);
+ assert.equal((local.match(/📌 \*\*موضع الشاهد:/g)||[]).length,3);
+ assert.equal(run('guessCheckType("iraab_council_8_telegram.txt","")'),'iraab_text');
+ assert.equal(run('guessCheckType("واجب.txt","السؤال 1:")'),'telegram');
+ const compare=(text)=>run('compareIraabTelegram(iraabSentenceData(JSON.parse('+JSON.stringify(sample)+')),parseIraabTelegram('+JSON.stringify(text)+'))');
+ assert.equal(compare(local).length,0);
+ assert(compare(local.replace('إعراب أول اختباري','تغيير غير مطابق')).length>0);
+ const report=run('(()=>{const R=reporter();checkIraabTelegram(R,'+JSON.stringify(local)+');return R.items})()');
+ assert(!report.some(i=>i.level==='err'),JSON.stringify(report));
+ const packed=await run('checkOne({name:"iraab_test.json",text:async()=>'+JSON.stringify(sample)+'},"iraab",0)');
+ assert(packed.iraabTelegram&&packed.iraabSentences.length===3,JSON.stringify(packed.items));
+ const txtPacked=await run('checkOne({name:"iraab_council_'+fixture.n+'_telegram.txt",text:async()=>'+JSON.stringify(local)+'},"iraab_text",0)');
+ const both=run('crossCheck('+JSON.stringify([packed,txtPacked])+')');
+ assert(both.some(i=>i.level==='ok'&&i.msg.includes("يطابق JSON")));
+ const box=run('(()=>{const box=document.createElement("div");appendIraabTextActions(box,'+JSON.stringify(packed)+');return box})()');
+ assert.equal(box.children[1].value,packed.iraabTelegram);
+ await box.children[0].children[0].click();
+ assert.equal(a.copied,packed.iraabTelegram);
+ box.children[0].children[1].click();assert.equal(await downloads.at(-1).text(),packed.iraabTelegram);
+ if(process.argv[4]){
+  const actual=fs.readFileSync(process.argv[4],'utf8');
+  const result=await run('checkOne({name:"iraab_council_8.json",text:async()=>'+JSON.stringify(actual)+'},"iraab",0)');
+  assert(result.iraabSentences&&result.iraabSentences.length===5,JSON.stringify(result.items));
+  assert.equal(result.iraabSentences.reduce((n,s)=>n+s.words.length,0),21);
+  const parsed=run('parseIraabTelegram('+JSON.stringify(result.iraabTelegram)+')');
+  assert.equal(run('compareIraabTelegram('+JSON.stringify(result.iraabSentences)+','+JSON.stringify(parsed)+')').length,0);
+  assert.equal(parsed.length,5);console.log('Actual council: 5 sentences / 21 words; generated Telegram text exactly matches source details.');
+ }
  if(process.argv[2]){
   const bytes=fs.readFileSync(process.argv[2]);
   const binary=Array.from(bytes);
