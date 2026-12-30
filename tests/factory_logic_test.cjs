@@ -29,7 +29,7 @@ function createApp(){
  const document={getElementById:get,createElement:t=>new E(t),querySelectorAll:query,body:new E('body'),addEventListener:(n,f)=>events[n]=f};
  const url={createObjectURL:b=>{downloads.push(b);return 'blob:test'},revokeObjectURL(){}};
  let copied='';
- const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{pathname:'/factory.html'},window:{open(){}},navigator:{clipboard:{writeText:async s=>{copied=s}}},confirm:()=>true,Blob,URL:url,setTimeout:()=>0,console,atob,Uint8Array,TextEncoder});
+ const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{pathname:'/factory.html'},window:{open(){}},navigator:{clipboard:{writeText:async s=>{copied=s}}},confirm:()=>true,Blob,URL:url,setTimeout:()=>0,console,atob,Uint8Array,TextEncoder,TextDecoder,DecompressionStream,Response});
  vm.runInContext(code,ctx);events.DOMContentLoaded();
  const run=s=>vm.runInContext(s,ctx);
  const fill=(id,v)=>{get(id).value=v;get(id).emit('input')};
@@ -74,5 +74,82 @@ function createApp(){
  const old=run('JSON.parse(JSON.stringify(commands))');delete old.exam;
  get('backup-file').files=[{text:async()=>JSON.stringify({version:3,commands:old})}];await get('backup-file').emit('change');assert.match(get('edit-status').textContent,/تم استيراد/);assert(run('commands.exam.length')>0);
  for(let n=1;n<=100;n++){const d=run('distribution('+n+')');assert.equal(d.reduce((a,b)=>a+b,0),n);assert(d.every(x=>x>=0))}
+ // The factory must use the exact heading accepted by the unmodified bot,
+ // including when an old saved/customized instruction is loaded or restored.
+ const practiceKey='naafiya-content-factory-v3';
+ const previous=run('JSON.parse(JSON.stringify(commands))');
+ previous.practice=previous.practice.replace('الجواب الصحيح |','الجواب الصحيح (رقم) |')+'\nCUSTOM_PRACTICE';
+ const untouched=previous.homework;
+ storage.set(practiceKey,JSON.stringify(previous));
+ a=createApp();({get,run,fill,check}=a);
+ assert(!run('commands.practice').includes('الجواب الصحيح (رقم)'));
+ assert(run('commands.practice').includes('CUSTOM_PRACTICE'));
+ assert.equal(run('commands.homework'),untouched);
+ assert(!JSON.parse(storage.get(practiceKey)).practice.includes('الجواب الصحيح (رقم)'));
+ fill('source','SOURCE_PRACTICE');fill('lesson','المجلس الثامن');check('practice');
+ get('generate').click();
+ assert.match(get('prompt').value,/الجواب الصحيح \| التعليل المختصر/);
+ assert.match(get('prompt').value,/قالب استيراد بوت التدريبات/);
+ assert(!get('prompt').value.includes('الجواب الصحيح (رقم)'));
+ get('review').click();assert.match(get('prompt').value,/قالب استيراد بوت التدريبات/);
+ assert(!get('prompt').value.includes('الجواب الصحيح (رقم)'));
+ get('backup-file').files=[{text:async()=>JSON.stringify({version:4,commands:previous})}];
+ await get('backup-file').emit('change');
+ assert(!run('commands.practice').includes('الجواب الصحيح (رقم)'));
+ assert(run('commands.practice').includes('CUSTOM_PRACTICE'));
+ const good=run('(()=>{const R=reporter();checkPractice(R,[{name:"التدريبات",rows:[PRACTICE_HEADERS]},{name:"مفتاح التدريبات",rows:[["رقم السؤال","رقم الجواب الصحيح","نص الجواب الصحيح"]]}]);return R.items})()');
+ assert(good.some(x=>x.level==='ok'&&x.msg.includes('أعمدة التدريبات مطابقة لقالب البوت')));
+ const bad=run('(()=>{const R=reporter(),h=[...PRACTICE_HEADERS];h[7]="الجواب الصحيح (رقم)";checkPractice(R,[{name:"التدريبات",rows:[h]},{name:"مفتاح التدريبات",rows:[["رقم السؤال","رقم الجواب الصحيح","نص الجواب الصحيح"]]}]);return R.items})()');
+ assert(bad.some(x=>x.level==='err'&&x.msg.includes('احذفي (رقم)')));
+ // A saved legacy reference must stay usable, but a newly produced output
+ // must contain three distinct, structurally complete sentences.
+ a=createApp();({get,run,fill,check}=a);
+ fill('lesson','المجلس الثامن');fill('source','SOURCE_IRAAB');check('iraab');get('generate').click();
+ assert.match(get('prompt').value,/3 جمل قرآنية كاملة مختلفة على الأقل/);
+ assert.match(get('prompt').value,/مثال بنيوي فقط/);
+ assert.match(get('prompt').value,/لا تسلّم ملفًا ناقصًا/);
+ get('review').click();assert.match(get('prompt').value,/3 جمل قرآنية كاملة مختلفة على الأقل/);
+ assert.equal(run('validateIraabModel(IRAAB_REFERENCE)'),'');
+ const baseIraab=JSON.parse(run('IRAAB_REFERENCE'));delete baseIraab.sentences;
+ baseIraab.verses=baseIraab.verses.filter(v=>v.kind!=='sentence');
+ const inspectIraab=d=>run('(()=>{const R=reporter();checkIraab(R,'+JSON.stringify(JSON.stringify(d))+');return R.items})()');
+ const error=(d,part)=>assert(inspectIraab(d).some(i=>i.level==='err'&&i.msg.includes(part)),part);
+ error(baseIraab,'المطلوب 3 جمل كاملة');
+ const fixture=JSON.parse(JSON.stringify(baseIraab));
+ fixture.sentences=[];
+ for(let j=1;j<=3;j++){
+  const id=fixture.n+'-test-verse-'+j;
+  fixture.verses.push({id,kind:'sentence',ref:'مرجع اختباري '+j,tokens:[{t:'لفظة اختبار '+j},{t:'لفظة ثانية'}],words:{}});
+  fixture.sentences.push({id:fixture.n+'-test-sentence-'+j,v:id,start:0,end:1,training:{difficulty:j,skills:['مهارة اختبار']},parsing:{'0':'إعراب أول اختباري','1':'إعراب ثان اختباري'}});
+ }
+ const ok=inspectIraab(fixture);
+ assert(ok.some(i=>i.level==='ok'&&i.msg.includes('اجتازت 3 جمل كاملة')));
+ assert(!ok.some(i=>i.level==='err'),JSON.stringify(ok));
+ const mutate=(fn,expected)=>{const d=JSON.parse(JSON.stringify(fixture));fn(d);error(d,expected)};
+ mutate(d=>d.sentences.pop(),'المطلوب 3 جمل كاملة');
+ mutate(d=>delete d.sentences[1].parsing['1'],'لا إعراب كامل للفظة');
+ mutate(d=>d.sentences[0].v='missing','معرّف الآية v غير موجود');
+ mutate(d=>d.sentences[0].end=999,'فهارس start/end');
+ mutate(d=>d.sentences[0].training.difficulty=4,'training غير صالح');
+ mutate(d=>d.sentences[0].parsing['9']='خارج المقطع','parsing[9]');
+ mutate(d=>d.sentences[1].v=d.sentences[0].v,'تكرار مقطع الجملة');
+ mutate(d=>d.sentences[1].id=d.sentences[0].id,'معرّفات مكررة');
+ if(process.argv[3]){
+  const actual=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+  error(actual,'المطلوب 3 جمل كاملة');
+  error(actual,'آية new فيها');
+  console.log('Actual council: missing sentences and invalid kind=new detected as errors.');
+ }
+ if(process.argv[2]){
+  const bytes=fs.readFileSync(process.argv[2]);
+  const binary=Array.from(bytes);
+  const actual=await run('(async()=>{const sheets=await readXlsx(Uint8Array.from('+JSON.stringify(binary)+').buffer);const data=sheets.find(x=>x.name==="التدريبات");const bad=reporter();checkPractice(bad,sheets);const head=data.rows[0][7],count=data.rows.length-1;data.rows[0][7]="الجواب الصحيح";const good=reporter();checkPractice(good,sheets);return {head,count,bad:bad.items,good:good.items}})()');
+  assert.equal(actual.count,20);assert.equal(actual.head,'الجواب الصحيح (رقم)');
+  assert(actual.bad.some(x=>x.level==='err'&&x.msg.includes('احذفي (رقم)')));
+  assert(actual.good.some(x=>x.level==='ok'&&x.msg.includes('أعمدة التدريبات مطابقة لقالب البوت')));
+  assert(actual.good.some(x=>x.level==='ok'&&x.msg.includes('المفتاح مطابق')));
+  console.log('Actual workbook: original header rejected; canonical header and answer key accepted.');
+  console.log('Other existing pedagogical checks:',actual.good.filter(x=>x.level==='err').map(x=>x.msg));
+ }
  console.log('PASS: counts 1–100, nine prior outputs, exam isolation and invalid inputs, archive persistence/merge, clipboard and TXT, mobile handler (simulated DOM).');
 })().catch(e=>{console.error(e);process.exitCode=1});
