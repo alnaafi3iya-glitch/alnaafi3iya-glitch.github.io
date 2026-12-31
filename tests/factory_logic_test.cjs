@@ -219,6 +219,36 @@ function createApp(){
  assert(get('board-actions').hidden&&get('board-canvas').hidden);
  get('mode-exam').click();assert(get('board').hidden);get('mode-lesson').click();assert(!get('board').hidden);
  get('none').click();assert(get('board').hidden);get('all').click();assert(!get('board').hidden);
+ // The fixed action bar must expose a single production action.
+ const barMarkup=html.match(/<div class="mobile-copy-bar"[^>]*>(.*?)<\/div>/s)[1];
+ assert.equal((barMarkup.match(/<button\b/g)||[]).length,1);
+ assert.match(barMarkup,/تجهيز طلب الإنتاج ونسخه/);
+ assert(!barMarkup.includes("Claude"));
+ const compactScript=html.split("<script>")[2];
+ assert(!compactScript.includes("bar.prepend(gen)"));
+ assert.match(compactScript,/revealProductionPreview=\(\)=>revealResult\(true\)/);
+ // Simulate opening the preview BEFORE clipboard access, and verify the actual
+ // production handler copies the freshly generated prompt exactly once.
+ a=createApp();({get,run,fill,check}=a);
+ fill('source','SINGLE_ACTION_SOURCE');fill('lesson','مجلس تجريبي');check('brief');
+ run('var calls=[]; revealProductionPreview=()=>calls.push("preview"); navigator.clipboard.writeText=async text=>{calls.push("copy"); globalThis.captured=text}');
+ await get('mobile-copy').click();
+ assert.equal(run('calls.join(",")'),'preview,copy');
+ assert.equal(run('captured'),get('prompt').value);
+ assert.match(get('prompt').value,/SINGLE_ACTION_SOURCE/);
+ assert.match(get('mobile-copy-status').textContent,/تم نسخ الطلب/);
+ // Invalid selection: show the actual warning, leave clipboard unchanged.
+ get('none').click();run('calls=[]');
+ await get('mobile-copy').click();
+ assert.equal(run('calls.join(",")'),'preview');
+ assert(get('copy').disabled);assert(!get('prompt').value);
+ assert.equal(get('mobile-copy-status').textContent,get('status').textContent);
+ // A denied clipboard must not report successful copy or discard the prompt.
+ check('brief');run('calls=[]; navigator.clipboard.writeText=async()=>{calls.push("denied");throw Error("denied")}; document.execCommand=()=>false');
+ await get('mobile-copy').click();assert.equal(run('calls.join(",")'),'preview,denied');
+ assert.match(get('mobile-copy-status').textContent,/انسخيه/);
+ assert(!get('copy').disabled);assert.match(get('prompt').value,/SINGLE_ACTION_SOURCE/);
+ console.log('PASS: single fixed action, preview before copy, exact copy, validation, denied clipboard fallback.');
  console.log('PASS: merged navigation, image output prompt, legacy prompt compatibility, PNG and JSON handlers (mock canvas), selection and exam isolation.');
  console.log('PASS: counts 1–100, nine prior outputs, exam isolation and invalid inputs, archive persistence/merge, clipboard and TXT, mobile handler (simulated DOM).');
 })().catch(e=>{console.error(e);process.exitCode=1});

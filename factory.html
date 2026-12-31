@@ -82,7 +82,7 @@ body.compact-ready .mobile-copy-bar{display:flex;align-items:center;justify-cont
 body.compact-ready:has(#work[hidden]) .mobile-copy-bar{display:none}
 body.compact-ready:has(#work:not([hidden])) main{padding-bottom:92px}
 body.compact-ready .mobile-copy-bar button{width:auto;min-width:170px}
-body.compact-ready .mobile-copy-status{max-width:520px;font-size:.82rem;color:#5d7382}
+body.compact-ready .mobile-copy-status{max-width:520px;font-size:.82rem;color:#5d7382}.mobile-copy-status:empty{display:none}
 @media(max-width:740px){
  main{padding-inline:10px;margin-top:10px}.school-header .brand img{width:52px;height:52px}
  nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}nav button:first-child{grid-column:1/-1}
@@ -703,17 +703,19 @@ if(location.pathname==="/factory"){
   };
 }
 
+// The compact layout supplies this hook before the copy attempt.
+let revealProductionPreview=()=>{};
 document.addEventListener("DOMContentLoaded", ()=>{
   $("mobile-copy").onclick=async()=>{
-    invalidate();
     build();
+    revealProductionPreview();
     if(valid) await copy();
     const statusText=$("status").textContent;
     $("mobile-copy-status").textContent=statusText;
     if(!valid || !statusText.includes("تم نسخ الطلب")) $("status").scrollIntoView({block:"center"});
   };
 });
-</script><div class="mobile-copy-bar" id="mobile-copy-bar"><button class="primary" id="mobile-copy" type="button">نسخ طلب الإنتاج</button><span class="mobile-copy-status" id="mobile-copy-status" role="status">الصقي الطلب في Claude وأرفقي القالب والمراجع هناك.</span></div><script>
+</script><div class="mobile-copy-bar" id="mobile-copy-bar"><button class="primary" id="mobile-copy" type="button">تجهيز طلب الإنتاج ونسخه</button><span class="mobile-copy-status" id="mobile-copy-status" role="status"></span></div><script>
 (()=>{
 const by=id=>document.getElementById(id);
 const storageKey='naafiya-fold-state-v1';
@@ -776,11 +778,9 @@ for(const [label,open] of [['فتح جميع الأقسام',true],['طي جمي
  toolbar.append(b);
 }
 document.querySelector('main>nav').after(toolbar);
-const bar=by('mobile-copy-bar'),gen=document.createElement('button');gen.type='button';gen.className='primary';gen.textContent='تجهيز طلب الإنتاج';bar.prepend(gen);
-by('mobile-copy').classList.remove('primary');by('mobile-copy').textContent='تجهيز ونسخ الطلب';
 function revealResult(scroll=false){previewFold.open=true;if(!by('copy').disabled)platformFold.open=true;if(scroll&&matchMedia('(max-width:740px)').matches)previewFold.scrollIntoView({block:'start',behavior:'smooth'});}
-gen.onclick=()=>{by('generate').click();revealResult(true);by('mobile-copy-status').textContent=by('status').textContent};
-for(const id of ['generate','review','mobile-copy','prepare-claude'])by(id).addEventListener('click',()=>revealResult(id==='review'));
+revealProductionPreview=()=>revealResult(true);
+for(const id of ['generate','review','prepare-claude'])by(id).addEventListener('click',()=>revealResult(id==='review'));
 const danger=()=>{for(const b of document.querySelectorAll('button'))if(/^(حذف|إزالة|مسح الملفات)$/.test(b.textContent.trim()))b.dataset.danger='true'};
 new MutationObserver(danger).observe(document.querySelector('main'),{childList:true,subtree:true});danger();
 document.body.classList.add('compact-ready');
