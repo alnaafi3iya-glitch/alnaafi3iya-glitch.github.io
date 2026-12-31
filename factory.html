@@ -23,7 +23,80 @@
 }
 .archive-list{display:grid;gap:8px;margin:10px 0;max-height:340px;overflow:auto}.archive-row{display:flex;align-items:center;gap:8px;border:1px solid var(--border);padding:9px;border-radius:9px;min-width:0}.archive-row label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;overflow-wrap:anywhere}.archive-row button{padding:4px 8px;min-height:36px;font-size:.82rem}.mode-selector{display:flex;gap:8px;margin-bottom:14px}.mode-selector button{flex:1}.mode-selector button[aria-pressed=true]{background:var(--blue);color:white}.plan{white-space:pre-line;overflow-wrap:anywhere}.count-row{display:flex;gap:10px;align-items:end}.count-row>div{flex:1;min-width:0}
  #iraab-model-note{display:none}#work:has(#mode-lesson[aria-pressed="true"]):has(input[value="iraab"]:checked) #iraab-model-note{display:block}
-.board-foot{display:grid;grid-template-columns:1fr 1fr;gap:12px}.board-preview{margin-top:14px;overflow:auto}#board-canvas{display:block;width:100%;max-width:860px;height:auto;margin:auto;border-radius:10px;box-shadow:0 2px 10px #0002}#board-canvas[hidden]{display:none}#board-print{display:none}@media(max-width:600px){.board-foot{grid-template-columns:1fr}}@media print{@page{margin:0}body.print-board>*{display:none!important}body.print-board #board-print{display:flex!important;justify-content:center;align-items:flex-start}body.print-board #board-print img{max-width:100%;max-height:100vh;object-fit:contain}}.check-list{list-style:none;padding:0;margin:8px 0 0}.check-list li{padding:5px 8px;border-radius:8px;margin:3px 0;font-size:.92rem;overflow-wrap:anywhere}.check-ok{background:#e7f3ee}.check-err{background:#fbe3e3}.check-warn{background:#fff4d7}#matn-warning[hidden]{display:none}</style></head><body>
+.board-foot{display:grid;grid-template-columns:1fr 1fr;gap:12px}.board-preview{margin-top:14px;overflow:auto}#board-canvas{display:block;width:100%;max-width:860px;height:auto;margin:auto;border-radius:10px;box-shadow:0 2px 10px #0002}#board-canvas[hidden]{display:none}#board-print{display:none}@media(max-width:600px){.board-foot{grid-template-columns:1fr}}@media print{@page{margin:0}body.print-board>*{display:none!important}body.print-board #board-print{display:flex!important;justify-content:center;align-items:flex-start}body.print-board #board-print img{max-width:100%;max-height:100vh;object-fit:contain}}.check-list{list-style:none;padding:0;margin:8px 0 0}.check-list li{padding:5px 8px;border-radius:8px;margin:3px 0;font-size:.92rem;overflow-wrap:anywhere}.check-ok{background:#e7f3ee}.check-err{background:#fbe3e3}.check-warn{background:#fff4d7}#matn-warning[hidden]{display:none}/* Compact, section-coded presentation. Existing application logic is unchanged. */
+:root{--section-bg:#e2eef5;--section-ink:#185b76;--section-line:#c6dce8}
+main{max-width:1420px;margin:18px auto;padding-inline:22px}
+.school-header{padding-block:16px}.school-header .brand img{width:66px;height:66px}
+nav{gap:7px;margin-bottom:10px}nav button{flex:1 1 150px;font-weight:700;white-space:normal}
+button{background:var(--section-bg);border-color:var(--section-line);color:var(--section-ink);min-height:42px;padding:7px 12px;font-size:.89rem;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){background:var(--section-line);border-color:var(--section-ink)}
+button.primary,button.primary:hover:not(:disabled){background:#086288;border-color:#086288;color:white}
+button:disabled{opacity:.5}
+[data-tone="work"],#tab-work{--section-bg:#e2eef5;--section-ink:#185b76;--section-line:#c6dce8}
+[data-tone="settings"],#tab-settings{--section-bg:#e6eaf5;--section-ink:#465b89;--section-line:#d1d9ee}
+[data-tone="templates"],#tab-templates{--section-bg:#f3ebdb;--section-ink:#795a31;--section-line:#e6d7bb}
+[data-tone="board"],#tab-board{--section-bg:#e1eee5;--section-ink:#386748;--section-line:#c7dfcf}
+[data-tone="check"],#tab-check{--section-bg:#eee5f4;--section-ink:#705282;--section-line:#ddcde8}
+[data-tone="archive"]{--section-bg:#f3e5df;--section-ink:#855745;--section-line:#e7cfc3}
+[data-tone="copy"]{--section-bg:#e0eeeb;--section-ink:#326d63;--section-line:#c5dfd9}
+nav button[aria-selected=true]{background:var(--section-ink);border-color:var(--section-ink);color:#fff;box-shadow:0 2px 5px #203a4a18}
+.workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.panel{padding:14px;margin-bottom:12px;border-radius:13px}
+.fold{min-width:0;border:1px solid var(--section-line);border-radius:12px;overflow:clip;margin-bottom:12px;background:#fff}
+.fold>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--section-bg);color:var(--section-ink);cursor:pointer;min-height:48px;outline-offset:-3px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"";width:8px;height:8px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-inline-start:auto;flex:none}
+.fold[open]>summary::after{transform:rotate(225deg)}
+.fold>summary :is(h2,h3){font-size:1.02rem;color:inherit;margin:0;line-height:1.6}
+.fold>summary>.row{flex:1;gap:8px;min-width:0}
+.fold>summary .counter{color:inherit;background:#ffffffa8;border-radius:20px;padding:1px 8px;white-space:nowrap}
+.fold[open]>summary{border-bottom:1px solid var(--section-line)}
+.fold>summary:focus-visible{outline:3px solid var(--section-ink)}
+.fold-body{padding:15px;min-width:0}
+.fold-body>.panel{border:0;padding:0;margin:0;background:transparent}
+.fold-body>.template-box{padding:0;border:0;background:transparent;margin:0}
+.fold .fold{margin-top:10px;margin-bottom:0}
+.fold .fold>.fold-body{padding:11px}
+.fold .fold>summary{padding:9px 11px;min-height:42px}
+.fold-tools{display:flex;justify-content:flex-end;gap:6px;margin:0 0 12px}
+.fold-tools button{min-height:34px;font-size:.8rem;padding:4px 10px}
+#source{min-height:105px;height:130px}
+.preview textarea{height:220px;min-height:100px}
+#work input:not([type=checkbox]),#work textarea,#work select{padding:7px 10px}
+label.field{margin-top:9px}
+.muted{line-height:1.55}
+.tiles{gap:6px}.tile{min-height:60px;padding:8px;background:#f8fbfc}.tile:has(input:checked){background:#e1eee5;border-color:#78a58a}
+.actions{gap:6px;margin-top:9px}.row{gap:7px}
+#mode-lesson,#mode-exam{--section-bg:#e2eef5;--section-line:#c6dce8;--section-ink:#185b76}
+#mode-exam{--section-bg:#eee5f4;--section-line:#ddcde8;--section-ink:#705282}
+.mode-selector button[aria-pressed=true]{background:var(--section-ink);color:white;border-color:var(--section-ink)}
+#archive-save,#archive-export,#archive-import,#archive-bulk{--section-bg:#f3e5df;--section-ink:#855745;--section-line:#e7cfc3}
+#add-attach,#go-templates,#template-add:not(.primary){--section-bg:#f3ebdb;--section-ink:#795a31;--section-line:#e6d7bb}
+#download,#board-png:not(.primary),#board-pdf{--section-bg:#e0eeeb;--section-ink:#326d63;--section-line:#c5dfd9}
+button[data-danger]{background:#f5e4e4;color:#923e43;border-color:#e8c9cb}
+button[data-danger]:hover:not(:disabled){background:#e8c9cb;border-color:#923e43}
+.platforms button{flex:1 1 105px}
+#work .fold-body>p:last-child{margin-bottom:0}
+body.compact-ready #generate{display:none}
+body.compact-ready .mobile-copy-bar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;position:fixed;z-index:5;bottom:0;inset-inline:0;background:#fff;border-top:1px solid #c6dce8;box-shadow:0 -3px 18px #203a4a0d;padding:8px 14px calc(8px + env(safe-area-inset-bottom))}
+body.compact-ready:has(#work[hidden]) .mobile-copy-bar{display:none}
+body.compact-ready:has(#work:not([hidden])) main{padding-bottom:92px}
+body.compact-ready .mobile-copy-bar button{width:auto;min-width:170px}
+body.compact-ready .mobile-copy-status{max-width:520px;font-size:.82rem;color:#5d7382}
+@media(max-width:740px){
+ main{padding-inline:10px;margin-top:10px}.school-header .brand img{width:52px;height:52px}
+ nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}nav button:first-child{grid-column:1/-1}
+ .workspace{grid-template-columns:1fr;gap:0}.fold-body{padding:11px}
+ .fold>summary{padding:10px 12px}.fold>summary :is(h2,h3){font-size:.96rem}
+ .tiles{grid-template-columns:1fr 1fr}.tile{min-height:0;gap:5px;padding:8px 6px}.tile b{font-size:.84rem}.tile small{font-size:.72rem}
+ [data-fold="bridge"]{display:none}.preview textarea{height:175px}
+ body.compact-ready .mobile-copy-bar button{flex:1 1 130px;min-width:0;font-size:.82rem}
+ body.compact-ready .mobile-copy-status{flex-basis:100%;max-width:none;text-align:center}
+ body.compact-ready:has(#work:not([hidden])) main{padding-bottom:112px}
+}
+@media(max-width:360px){.tiles{grid-template-columns:1fr}.edit-list{grid-template-columns:1fr}}
+@media print{.fold-tools,.mobile-copy-bar{display:none!important}}
+</style></head><body>
 <header class="school-header"><div class="inner"><div class="brand"><img src="/factory-assets/school-logo.png" alt="شعار المدرسة النافعية" width="82" height="82"><div><h1>مصنع المحتوى التعليمي</h1><p>المدرسة النافعية لتحفيظ القرآن الكريم</p></div></div></div></header>
 <main><nav aria-label="أقسام التطبيق"><button id="tab-work" aria-selected="true">مساحة الإنتاج</button><button id="tab-settings" aria-selected="false">الأوامر والقوالب</button><button id="tab-templates" aria-selected="false">مكتبة القوالب</button><button id="tab-board" aria-selected="false">لوحة الملخص</button><button id="tab-check" aria-selected="false">فحص الملفات</button></nav>
 <section id="work" class="workspace">
@@ -617,4 +690,76 @@ document.addEventListener("DOMContentLoaded", ()=>{
     if(!valid || !statusText.includes("تم نسخ الطلب")) $("status").scrollIntoView({block:"center"});
   };
 });
-</script><div class="mobile-copy-bar" id="mobile-copy-bar"><button class="primary" id="mobile-copy" type="button">نسخ طلب الإنتاج</button><span class="mobile-copy-status" id="mobile-copy-status" role="status">الصقي الطلب في Claude وأرفقي القالب والمراجع هناك.</span></div></body></html>
+</script><div class="mobile-copy-bar" id="mobile-copy-bar"><button class="primary" id="mobile-copy" type="button">نسخ طلب الإنتاج</button><span class="mobile-copy-status" id="mobile-copy-status" role="status">الصقي الطلب في Claude وأرفقي القالب والمراجع هناك.</span></div><script>
+(()=>{
+const by=id=>document.getElementById(id);
+const storageKey='naafiya-fold-state-v1';
+let prefs={};try{prefs=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}}catch{}
+function foldFor(container,heading,key,tone,initial){
+ const details=document.createElement('details');details.className='fold';details.dataset.tone=tone;details.dataset.fold=key;
+ const summary=document.createElement('summary'),body=document.createElement('div');body.className='fold-body';
+ container.before(details);heading.remove();summary.append(heading);details.append(summary,body);body.append(container);
+ details.open=typeof prefs[key]==='boolean'?prefs[key]:initial;
+ details.addEventListener('toggle',()=>{prefs[key]=details.open;try{localStorage.setItem(storageKey,JSON.stringify(prefs))}catch{}});
+ return details;
+}
+function group(parent,first,last,title,key,tone,initial=false){
+ const box=document.createElement('div'), heading=document.createElement('h3');heading.textContent=title;
+ first.before(box);box.append(heading);let n=first;
+ while(n){const next=n.nextSibling;box.append(n);if(n===last)break;n=next}
+ return foldFor(box,heading,key,tone,initial);
+}
+const work=by('work'),cols=work.children,data=cols[0].querySelector('.panel'),out=cols[0].querySelectorAll('.panel')[1],preview=cols[1].querySelector('.panel');
+const matn=by('matn-box'),archive=by('archive-list').closest('.template-box');
+const matnFold=foldFor(matn,matn.querySelector('h3'),'matn','templates',false);
+const matnCount=document.createElement('span');matnCount.className='counter';matnFold.querySelector('summary').append(matnCount);
+const updateMatn=()=>{matnCount.textContent=by('matn-list').children.length+' ملف'};
+new MutationObserver(updateMatn).observe(by('matn-list'),{childList:true});updateMatn();
+const archiveFold=foldFor(archive,archive.firstElementChild,'archive','archive',false);
+const dataFold=foldFor(data,data.querySelector('h2'),'data','work',true);
+const templateBox=by('selected-templates').closest('.template-box');
+group(out,templateBox,by('notes'),'القوالب والخط والتعليمات الخاصة','output-options','templates',false);
+const bridge=by('one-click-panel');
+if(!bridge.hidden)foldFor(bridge,(()=>{const h=document.createElement('h3');h.textContent='التجهيز في Claude';bridge.prepend(h);return h})(),'bridge','settings',false);
+const review=by('review');group(out,review,review.nextElementSibling,'المراجعة المستقلة','review','check',false);
+cols[1].prepend(out);
+const outFold=foldFor(out,by('outputs-title').parentElement,'outputs','board',false);
+const separator=preview.querySelector('hr'),platformTitle=separator.nextElementSibling;
+const platformBox=document.createElement('div');platformBox.className='panel';
+preview.after(platformBox);separator.remove();platformBox.append(platformTitle);
+// Move remaining platform content in its original order.
+while(by('status').nextSibling)platformBox.append(by('status').nextSibling);
+const platformFold=foldFor(platformBox,platformTitle,'platform','settings',false);
+const previewFold=foldFor(preview,preview.querySelector('h2'),'preview','copy',false);
+const resultMark=document.createElement('span');resultMark.className='counter';previewFold.querySelector('summary').append(resultMark);
+function resultState(){resultMark.textContent=by('copy').disabled?'غير مجهّز':'جاهز';}
+new MutationObserver(resultState).observe(by('copy'),{attributes:true,attributeFilter:['disabled']});resultState();
+by('mode-exam').addEventListener('click',()=>{dataFold.open=true;archiveFold.open=true;outFold.open=true});
+by('mode-lesson').addEventListener('click',()=>{dataFold.open=true;outFold.open=true});
+const editor=by('settings').querySelector('.panel'),backup=by('backup').parentElement;
+group(editor,backup,backup.nextElementSibling,'النسخ الاحتياطية للأوامر','backup','settings',false);
+foldFor(editor,editor.firstElementChild,'editor','settings',true);
+for(const [id,tone,initial] of [['templates','templates',true],['board','board',true],['check','check',true]]){
+ for(const [i,panel] of [...by(id).querySelectorAll(':scope > .panel')].entries()){
+  foldFor(panel,panel.querySelector('h2'),id+'-'+i,tone,i===0?initial:false);
+ }
+}
+for(const [id,tone] of [['work','work'],['settings','settings'],['templates','templates'],['board','board'],['check','check']])by(id).dataset.tone=tone;
+const toolbar=document.createElement('div');toolbar.className='fold-tools';
+for(const [label,open] of [['فتح جميع الأقسام',true],['طي جميع الأقسام',false]]){
+ const b=document.createElement('button');b.type='button';b.textContent=label;
+ b.onclick=()=>{const section=[...document.querySelectorAll('main>section')].find(s=>!s.hidden);section?.querySelectorAll('details.fold').forEach(d=>d.open=open)};
+ toolbar.append(b);
+}
+document.querySelector('main>nav').after(toolbar);
+const bar=by('mobile-copy-bar'),gen=document.createElement('button');gen.type='button';gen.className='primary';gen.textContent='تجهيز طلب الإنتاج';bar.prepend(gen);
+by('mobile-copy').classList.remove('primary');by('mobile-copy').textContent='تجهيز ونسخ الطلب';
+function revealResult(scroll=false){previewFold.open=true;if(!by('copy').disabled)platformFold.open=true;if(scroll&&matchMedia('(max-width:740px)').matches)previewFold.scrollIntoView({block:'start',behavior:'smooth'});}
+gen.onclick=()=>{by('generate').click();revealResult(true);by('mobile-copy-status').textContent=by('status').textContent};
+for(const id of ['generate','review','mobile-copy','prepare-claude'])by(id).addEventListener('click',()=>revealResult(id==='review'));
+const danger=()=>{for(const b of document.querySelectorAll('button'))if(/^(حذف|إزالة|مسح الملفات)$/.test(b.textContent.trim()))b.dataset.danger='true'};
+new MutationObserver(danger).observe(document.querySelector('main'),{childList:true,subtree:true});danger();
+document.body.classList.add('compact-ready');
+})();
+
+</script></body></html>
