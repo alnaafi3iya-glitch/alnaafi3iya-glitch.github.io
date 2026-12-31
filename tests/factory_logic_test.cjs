@@ -18,6 +18,8 @@ function createApp(){
  focus(){}
  select(){}
  scrollIntoView(){}
+ getContext(){return new Proxy({canvas:this,getTransform:()=>({a:1}),measureText:s=>({width:s.length*12})},{get:(o,k)=>k in o?o[k]:(()=>{})})}
+ toBlob(fn){fn(new Blob(['mock PNG'],{type:'image/png'}))}
  }
  for(const m of html.replace(/<script>[\s\S]*?<\/script>/, '').matchAll(/<([a-z][\w-]*)\b([^>]*\bid="([^"]+)"[^>]*)>/g)){
   const e=new E(m[1]);e.id=m[3];const attrs=m[2];e.hidden=/\bhidden(?:\s|$)/.test(attrs);e.disabled=/\bdisabled(?:\s|$)/.test(attrs);e.value=attrs.match(/\bvalue="([^"]*)"/)?.[1]||'';ids.set(e.id,e)
@@ -29,7 +31,8 @@ function createApp(){
  const document={getElementById:get,createElement:t=>new E(t),querySelectorAll:query,body:new E('body'),addEventListener:(n,f)=>events[n]=f};
  const url={createObjectURL:b=>{downloads.push(b);return 'blob:test'},revokeObjectURL(){}};
  let copied='';
- const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{pathname:'/factory.html'},window:{open(){}},navigator:{clipboard:{writeText:async s=>{copied=s}}},confirm:()=>true,Blob,URL:url,setTimeout:()=>0,console,atob,Uint8Array,TextEncoder,TextDecoder,DecompressionStream,Response});
+ class ImageMock{constructor(){this.naturalWidth=192;this.naturalHeight=192}set src(v){this.onload?.()}}
+ const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{pathname:'/factory.html'},window:{open(){}},navigator:{clipboard:{writeText:async s=>{copied=s}}},confirm:()=>true,Blob,URL:url,setTimeout:()=>0,console,atob,Uint8Array,TextEncoder,TextDecoder,DecompressionStream,Response,Image:ImageMock});
  vm.runInContext(code,ctx);events.DOMContentLoaded();
  const run=s=>vm.runInContext(s,ctx);
  const fill=(id,v)=>{get(id).value=v;get(id).emit('input')};
@@ -188,5 +191,34 @@ function createApp(){
   console.log('Actual workbook: original header rejected; canonical header and answer key accepted.');
   console.log('Other existing pedagogical checks:',actual.good.filter(x=>x.level==='err').map(x=>x.msg));
  }
+ // Navigation and summary appear only within the selected output.
+ a=createApp();({get,run,fill,check}=a);
+ assert(get('commands').hidden);assert(get('board').hidden);assert(get('board-jump').hidden);
+ assert.equal((html.match(/<main><nav[^>]*>(.*?)<\/nav>/s)[1].match(/<button /g)||[]).length,3);
+ get('tab-commands').click();assert(!get('commands').hidden&&!get('settings').hidden&&get('templates').hidden);
+ get('tab-templates').click();assert(!get('commands').hidden&&get('settings').hidden&&!get('templates').hidden);
+ get('tab-work').click();assert(get('commands').hidden&&!get('work').hidden);
+ get('tab-commands').click();assert(!get('templates').hidden);
+ get('tab-settings').click();assert(!get('settings').hidden&&get('templates').hidden);
+ get('tab-work').click();get('go-templates').click();assert(!get('commands').hidden&&!get('templates').hidden);
+ get('tab-work').click();fill('source','SOURCE_BOARD');fill('lesson','مجلس تجريبي');
+ check('board');assert(!get('board').hidden&&!get('board-jump').hidden);
+ get('generate').click();assert.match(get('prompt').value,/صورة PNG عالية الدقة جاهزة للنشر/);
+ assert.match(get('prompt').value,/بديل حصري عند تعذر إنشاء PNG/);
+ run('commands.board="CUSTOM\\nسلّم ملف JSON واحدًا بالبنية المدرجة في آخر الطلب، لا صورة ولا تصميمًا."');
+ get('generate').click();assert.match(get('prompt').value,/CUSTOM/);assert(!get('prompt').value.includes('لا صورة ولا تصميمًا'));
+ get('review').click();assert.match(get('prompt').value,/صورة PNG عالية الدقة جاهزة للنشر/);
+ get('board-file').files=[Object.assign(new Blob(['mock image'],{type:'image/png'}),{name:'summary.png'})];
+ await get('board-file').emit('change');assert(!get('board-canvas').hidden&&!get('board-actions').hidden);
+ assert.equal(get('board-canvas').width,192);assert.equal(run('boardImage'),true);
+ get('board-png').click();assert.equal(await downloads.at(-1).text(),'mock PNG');
+ get('board-file').files=[{name:'summary.json',text:async()=>JSON.stringify({council:'test',verses:[{sadr:'a',ajz:'b',benefit:'c'}]})}];
+ await get('board-file').emit('change');assert(!get('board-canvas').hidden&&!get('board-actions').hidden);
+ assert.equal(get('board-canvas').width,2160);assert.equal(run('boardImage'),false);
+ get('board-file').files=[{name:'invalid.json',text:async()=>'{}'}];await get('board-file').emit('change');
+ assert(get('board-actions').hidden&&get('board-canvas').hidden);
+ get('mode-exam').click();assert(get('board').hidden);get('mode-lesson').click();assert(!get('board').hidden);
+ get('none').click();assert(get('board').hidden);get('all').click();assert(!get('board').hidden);
+ console.log('PASS: merged navigation, image output prompt, legacy prompt compatibility, PNG and JSON handlers (mock canvas), selection and exam isolation.');
  console.log('PASS: counts 1–100, nine prior outputs, exam isolation and invalid inputs, archive persistence/merge, clipboard and TXT, mobile handler (simulated DOM).');
 })().catch(e=>{console.error(e);process.exitCode=1});
