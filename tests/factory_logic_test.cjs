@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync(require('node:path').join(__dirname,'../factory.html'),'utf8');
 const code=html.split('<script>')[1].split('</script>')[0];
 const storage=new Map(), downloads=[];
-function createApp(){
+function createApp({denyStorage=false}={}){
  const ids=new Map(),events={};
  class E{
  constructor(tag='div'){this.tagName=tag;this.children=[];this.value='';this.textContent='';this.hidden=false;this.disabled=false;this.checked=false;this.dataset={};this.style={};this.attrs={};this.listeners={};this.classList={toggle(){}};this.files=[]}
@@ -32,7 +32,7 @@ function createApp(){
  const url={createObjectURL:b=>{downloads.push(b);return 'blob:test'},revokeObjectURL(){}};
  let copied='';
  class ImageMock{constructor(){this.naturalWidth=192;this.naturalHeight=192}set src(v){this.onload?.()}}
- const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{pathname:'/factory.html'},window:{open(){}},navigator:{clipboard:{writeText:async s=>{copied=s}}},confirm:()=>true,Blob,URL:url,setTimeout:()=>0,console,atob,Uint8Array,TextEncoder,TextDecoder,DecompressionStream,Response,Image:ImageMock});
+ const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>{if(denyStorage)throw Error("storage unavailable");storage.set(k,v)}},location:{pathname:'/factory.html'},window:{open(){}},navigator:{clipboard:{writeText:async s=>{copied=s}}},confirm:()=>true,Blob,URL:url,setTimeout:()=>0,console,atob,Uint8Array,TextEncoder,TextDecoder,DecompressionStream,Response,Image:ImageMock});
  vm.runInContext(code,ctx);events.DOMContentLoaded();
  const run=s=>vm.runInContext(s,ctx);
  const fill=(id,v)=>{get(id).value=v;get(id).emit('input')};
@@ -342,6 +342,41 @@ function createApp(){
  // Simulated restart: saved course metadata and explicit template-none choice persist.
  a=createApp();({get,run,fill,check}=a);fill('course','دورة اختبار القوالب');
  assert.equal(get('course-teacher').value,'الشيخة مثال');assert.equal(get('course-year').value,'1448');assert.equal(run('chosenTemplate("brief")'),null);
+ // Reproduce the reported bug: reload WITHOUT retyping the previously selected course.
+ assert.equal(get('course').value,'دورة اختبار القوالب');
+ get('save-course-profile').click();
+ assert(get('course-name-wrap').hidden);
+ assert.match(get('course-profile-status').textContent,/حُفظت بيانات الدورة وآخر اختيار/);
+ a=createApp();({get,run,fill,check}=a);
+ assert.equal(get('course').value,'دورة اختبار القوالب');
+ assert.equal(get('course-teacher').value,'الشيخة مثال');
+ assert.equal(get('course-year').value,'1448');
+ assert.equal(get('course-select').value,run('currentCourseKey()'));
+ assert(get('course-name-wrap').hidden);
+ assert(get('course-select').children.some(o=>o.textContent==='شرح المنظومة الجزرية'));
+ // Existing course switch restores separate teacher and year.
+ get('course-select').value=run('normCourse("شرح المنظومة الجزرية")');get('course-select').emit('change');
+ assert.equal(get('course-teacher').value,'الشيخة فتحية محمد');assert.equal(get('course-year').value,'2026–2027');
+ a=createApp();({get,run,fill,check}=a);assert.equal(get('course').value,'شرح المنظومة الجزرية');
+ // New course with no teacher/year must still appear in the saved list.
+ get('course-select').value='';get('course-select').emit('change');assert(!get('course-name-wrap').hidden);
+ assert.equal(get('course').value,'');assert.equal(get('course-teacher').value,'');assert.equal(get('course-year').value,'');
+ fill('course','دورة بالاسم فقط');get('course').emit('change');get('save-course-profile').click();
+ assert(get('course-select').children.some(o=>o.textContent==='دورة بالاسم فقط'));
+ assert(get('course-name-wrap').hidden);
+ a=createApp();({get,run,fill,check}=a);assert.equal(get('course').value,'دورة بالاسم فقط');
+ assert.equal(get('course-teacher').value,'');assert.equal(get('course-year').value,'');
+ // Reload before the explicit save: active name restored, never retains an old course's metadata.
+ get('course-select').value='';get('course-select').emit('change');fill('course','دورة قبل الحفظ');
+ a=createApp();({get,run,fill,check}=a);assert.equal(get('course').value,'دورة قبل الحفظ');assert(get('course-select').children.some(o=>o.textContent==='دورة قبل الحفظ'));assert.equal(get('course-teacher').value,'');
+ // Old course profile remains intact; edited metadata persists and appears in production prompt.
+ get('course-select').value=run('normCourse("دورة اختبار القوالب")');get('course-select').emit('change');assert.equal(get('course-teacher').value,'الشيخة مثال');
+ fill('course-teacher','الشيخة بعد التعديل');fill('course-year','1449');get('save-course-profile').click();
+ a=createApp();({get,run,fill,check}=a);assert.equal(get('course').value,'دورة اختبار القوالب');assert.equal(get('course-teacher').value,'الشيخة بعد التعديل');assert.equal(get('course-year').value,'1449');
+ fill('lesson','المجلس الأول');fill('source','نص اختبار');check('detailed');get('generate').click();assert.match(get('prompt').value,/الشيخة بعد التعديل/);assert.match(get('prompt').value,/1449/);assert(!get('prompt').value.includes('الشيخة فتحية محمد'));
+ // A denied localStorage must not claim that course settings are saved.
+ a=createApp({denyStorage:true});({get,run,fill,check}=a);get('course-select').value='';get('course-select').emit('change');fill('course','دورة دون تخزين');fill('course-teacher','اسم تجريبي');get('save-course-profile').click();assert.match(get('course-profile-status').textContent,/تعذر الحفظ/);
+ console.log('PASS: restored last active course on reload, saved course dropdown, name-only course, no cross-course metadata, early reload, denied storage.');
  console.log('PASS: reusable scope, fallback, scope editing without reupload, old record isolation, metadata/request and selection persistence.');
  console.log('PASS: grouped outputs, preset persistence, summary accuracy, invalid/legacy backup handling, correct file pairing, question/option/answer comparison, ambiguity, separate counts, PNG header.');
  console.log('PASS: single fixed action, preview before copy, exact copy, validation, denied clipboard fallback.');
