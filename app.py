@@ -121,6 +121,19 @@ def make_app(repository_factory=S3Repository,config_factory=env_config):
                     return response(start,404,"Not found","text/plain; charset=utf-8")
         if not authorized(env,cfg):
             return response(start,401,render("تسجيل الدخول","<section>سجلي الدخول للوصول إلى الملفات الخاصة.</section>"),extra=[("WWW-Authenticate",'Basic realm="Naafiya Hub", charset="UTF-8"')])
+        if method=="GET" and path.startswith("/factory-assets/"):
+            name=path.rsplit("/",1)[-1]
+            allowed={"andalus-detailed.pptx":"application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                     "andalus-brief.docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                     "andalus-transcript.docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                     "andalus-detailed-preview.jpg":"image/jpeg","andalus-brief-preview.jpg":"image/jpeg",
+                     "andalus-transcript-preview.jpg":"image/jpeg","ubayd-preview.jpg":"image/jpeg"}
+            if name in allowed and path=="/factory-assets/"+name:
+                try:
+                    data=Path(__file__).with_name("factory-assets").joinpath(name).read_bytes()
+                    return response(start,200,data,allowed[name],extra=[("Cache-Control","private, max-age=3600")])
+                except OSError:
+                    return response(start,404,"Not found","text/plain; charset=utf-8")
         if method=="GET" and path in ("/factory","/factory-template"):
             try:
                 if path=="/factory":

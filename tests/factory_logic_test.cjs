@@ -310,6 +310,39 @@ function createApp(){
  assert(pngResult.items.some(x=>x.level==='warn'&&x.msg.includes('512')));
  const badPng=await run('checkOne({name:"bad.png",arrayBuffer:async()=>new Uint8Array([1,2,3]).buffer},"png",0)');
  assert(badPng.items.some(x=>x.level==='err'));
+ // Reusable templates: exact course precedence, general fallback, data isolation, persistent manual choices.
+ a=createApp();({get,run,fill,check}=a);
+ assert.equal(run('templates.length'),4);
+ assert.equal(run('preferred("detailed").id'),'builtin-ubayd-detailed');
+ fill('course','شرح المنظومة الجزرية');
+ assert.equal(get('course-teacher').value,'الشيخة فتحية محمد');
+ assert.equal(run('preferred("detailed").id'),'builtin-andalus-detailed');
+ fill('course','دورة اختبار القوالب');assert.equal(get('course-teacher').value,'');
+ fill('course-teacher','الشيخة مثال');fill('course-year','1448');fill('lesson','المجلس 3 — باب تجريبي');fill('source','SOURCE_TEMPLATE_TEST');
+ run('applyPreset(["detailed","brief","transcript"])');get('generate').click();
+ assert.match(get('prompt').value,/الشيخة مثال/);assert.match(get('prompt').value,/1448/);assert.match(get('prompt').value,/بيانات القالب المتغيّرة/);assert.match(get('prompt').value,/Noto Naskh Arabic/);assert(!get('prompt').value.includes('الشيخة فتحية محمد'));
+ const customFile=new Blob(['template sample'],{type:'text/plain'});customFile.name='test.txt';
+ get('template-scope').value='global';get('template-scope').emit('change');assert(get('template-course-wrap').hidden);
+ get('template-name').value='عام تجريبي';get('template-output').value='brief';get('template-file').files=[customFile];await get('template-add').onclick();
+ assert.equal(run('preferred("brief").name'),'عام تجريبي');const generalId=run('preferred("brief").id');
+ get('template-scope').value='course';get('template-scope').emit('change');assert(!get('template-course-wrap').hidden);
+ get('template-course').value='دورة اختبار القوالب';get('template-name').value='خاص تجريبي';get('template-file').files=[customFile];await get('template-add').onclick();
+ assert.equal(run('preferred("brief").name'),'خاص تجريبي');
+ fill('course','دورة أخرى');assert.equal(run('preferred("brief").id'),generalId);assert.equal(get('course-teacher').value,'');
+ fill('course','دورة اختبار القوالب');assert.equal(get('course-teacher').value,'الشيخة مثال');assert.equal(run('preferred("brief").name'),'خاص تجريبي');
+ run('selections[currentCourseKey()+"|brief"]="none";writeMap(TEMPLATE_SELECTION_KEY,selections)');assert.equal(run('chosenTemplate("brief")'),null);
+ // Old records without scope remain course-specific; unrelated courses cannot accidentally select them.
+ run('templates.push({id:"legacy-test",course:"دورة قديمة",output:"brief",name:"قديم",filename:"old.txt",size:1,blob:new Blob(["a"])})');
+ fill('course','دورة قديمة');assert.equal(run('preferred("brief").id'),'legacy-test');
+ fill('course','دورة أخرى');assert.equal(run('eligibleTemplates("brief").some(t=>t.id==="legacy-test")'),false);
+ // Scope editing does not require uploading a replacement file.
+ run('beginTemplateEdit(templates.find(t=>t.name==="خاص تجريبي"))');
+ get('template-scope').value='global';get('template-file').files=[];await get('template-add').onclick();
+ assert.equal(run('preferred("brief").name'),'خاص تجريبي');
+ // Simulated restart: saved course metadata and explicit template-none choice persist.
+ a=createApp();({get,run,fill,check}=a);fill('course','دورة اختبار القوالب');
+ assert.equal(get('course-teacher').value,'الشيخة مثال');assert.equal(get('course-year').value,'1448');assert.equal(run('chosenTemplate("brief")'),null);
+ console.log('PASS: reusable scope, fallback, scope editing without reupload, old record isolation, metadata/request and selection persistence.');
  console.log('PASS: grouped outputs, preset persistence, summary accuracy, invalid/legacy backup handling, correct file pairing, question/option/answer comparison, ambiguity, separate counts, PNG header.');
  console.log('PASS: single fixed action, preview before copy, exact copy, validation, denied clipboard fallback.');
  console.log('PASS: merged navigation, image output prompt, legacy prompt compatibility, PNG and JSON handlers (mock canvas), selection and exam isolation.');

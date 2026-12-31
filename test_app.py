@@ -34,6 +34,23 @@ class Test(unittest.TestCase):
             def __init__(self,cfg):raise Exception("secret-example")
         r=call(app=make_app(BadRepo,lambda:CONF));self.assertTrue(r["status"].startswith("502"));self.assertNotIn("secret-example",r["body"])
 
+
+    def test_reusable_template_assets(self):
+        from pathlib import Path
+        root=Path(__file__).with_name("factory-assets")
+        names=["andalus-detailed.pptx","andalus-brief.docx","andalus-transcript.docx","andalus-detailed-preview.jpg","andalus-brief-preview.jpg","andalus-transcript-preview.jpg","ubayd-preview.jpg"]
+        for name in names:
+            with self.subTest(name=name):
+                path="/factory-assets/"+name
+                self.assertTrue(call(path,authenticated=False)["status"].startswith("401"))
+                env={"PATH_INFO":path,"REQUEST_METHOD":"GET","HTTP_AUTHORIZATION":"Basic "+base64.b64encode(b"admin:example-long-password-123").decode(),"wsgi.input":io.BytesIO()}
+                result={}
+                data=b"".join(APP(env,lambda status,headers:result.update(status=status,headers=dict(headers))))
+                self.assertTrue(result["status"].startswith("200"))
+                self.assertEqual(data,(root/name).read_bytes())
+                self.assertIn("private",result["headers"]["Cache-Control"])
+                self.assertTrue(data.startswith(b"PK") if name.endswith((".pptx",".docx")) else data.startswith(b"\xff\xd8"))
+
 class ProxyTests(unittest.TestCase):
     def make_proxy(self,repo=Repo):
         class FileRepo(repo):
